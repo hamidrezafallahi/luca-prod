@@ -12,3 +12,8 @@ ROADMAP.md
 EXECUTION_REPORT.md
 USER_TODO.md
 DEPLOY.md
+!.env.mcp.example
+!.env.mcp.customer.example
+.mcp-secrets/
+*.pfx
+*.p12
