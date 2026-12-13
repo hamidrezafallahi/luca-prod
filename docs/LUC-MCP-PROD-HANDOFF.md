@@ -1,23 +1,67 @@
-# Agent handoff — finish Luca MCP Production (2026-12-13)
+# Luca MCP — operational handoff (2026-12-13)
 
-Act as senior ASP.NET Core/MCP/OAuth/PostgreSQL/Docker engineer. Repositories:
-- https://github.com/hamidrezafallahi/luca-dev (PR #4 merged; app deployed 43a4426de65e7af8c0730318c329ff1a38f15cee; reference 0dc5e84db4134216e356b795d4a941e95d485611)
-- https://github.com/hamidrezafallahi/luca-prod (PR #1 merged, tested; current branch master, inspect current HEAD)
-- https://github.com/hamidrezafallahi/Studio (PR #4 final verified integration HEAD f4a3164e0733af7b28664d1803f40f95b4867035; inspect current branch/merge state)
+Repositories:
+- [luca-dev](https://github.com/hamidrezafallahi/luca-dev), app PR #4 merged; running image tag 43a4426de65e7af8c0730318c329ff1a38f15cee.
+- [luca-prod](https://github.com/hamidrezafallahi/luca-prod), infrastructure master; check actual deployed SHA.
+- [Studio](https://github.com/hamidrezafallahi/Studio), PR #4 merged at fcd3ed68ba2e6d7b3f45d236310198a3657c6b48; not deployed.
 
-Read docs/LUC-MCP-SERVER-MIGRATION.md, docs/LUC-MCP-PROD-01.md in luca-prod and .docs/LUC-MCP-OPERATIONS.md / .docs/LUC-MCP-FINAL-HANDOFF.md at pinned Luca revision. Do not restart completed implementation or unrelated tests. This is live configuration/acceptance, not redesign.
+Read [server migration and recovery](LUC-MCP-SERVER-MIGRATION.md), [production configuration](LUC-MCP-PROD-01.md), and pinned [app operations](https://github.com/hamidrezafallahi/luca-dev/blob/43a4426de65e7af8c0730318c329ff1a38f15cee/.docs/LUC-MCP-OPERATIONS.md) / [final handoff](https://github.com/hamidrezafallahi/luca-dev/blob/43a4426de65e7af8c0730318c329ff1a38f15cee/.docs/LUC-MCP-FINAL-HANDOFF.md). Do not restart completed implementation or unrelated tests.
 
-Verified production: canonical https://lucaloupe.ir/, /opt/luca-prod, Compose project shop v5.6.0, backend/frontend deployed same app tag above and healthy, nginx exact routes fix prior 403. Public MCP /mcp anonymous initialize and tools/list 14/14, live search_products query لوپ returned products 2/3/4 from Windows. PostgreSQL 16 private container shop-postgres-prod. Identity DB LucaServiceIdentityDb owner postgres, dedicated non-superuser luca_mcp_identity CONNECT + schema USAGE + DML on 4 OpenIddict tables; credential connection tested. Migration 20261211081706_InitialServiceIdentity committed; 5 tables verified. SQL /root/service-identity.sql hash 04db32fd26de8b661695e40536daba7e5afcabede88585d551b0606e59b02eaf, verified original CI artifact 16621925516. Signing and encryption RSA3072 PFX generated separately, passwords in protected /opt/luca-prod/.env.mcp (600 root); .mcp-secrets/identity mount /run/luca-identity:ro, owner root:1654 and files 440, app UID/GID 1654. Both readable. No secrets in Git/chat.
+## Current operational checkpoint — 2026-12-13
 
-At handoff, user explicitly approves temporary ImageSharp 3.1.11 risk only for public + articles.read workload. Activation commands handed to operator: AgentInterface__ServiceEnabled=true, ServiceIdentity__Enabled=true, ContentIntegration__Enabled=true, public/production true, customer/publish/delegated false, recreate backend at existing image and nginx reload. Observed 2026-12-13 06:14 UTC: external Windows curl.exe returned 200 JSON for both OAuth metadata endpoints, exact resource/issuer and client_credentials/RS256. Supported scopes articles.read, articles.draft.write, articles.publish. Metadata is not a client grant. At 06:15:55 UTC external unauthenticated POST /mcp/service returned HTTP 401 with Bearer challenge and exact resource_metadata URL. Anonymous denial verified. Post-activation public regression, backend health status and authenticated client acceptance still need confirmation. Do not repeat metadata tests unless troubleshooting. No write permission or advisory-wide acceptance. Actual server commands must be run by owner unless authorized SSH capability exists; never request env/password/key dumps.
+Luca MCP is a server inside Luca's ASP.NET Core backend; Studio is an optional remote client, not a runtime dependency. The standalone public/read-only production activation and Luca-side writer preparation are complete. Studio is not deployed; production publication has not been enabled or verified. Do not start Studio deployment as a prerequisite to operating Luca.
 
-Remaining sequence:
-1. PROD-02C.4 metadata 200 and exact issuer/resource already confirmed; anonymous /mcp/service denial also confirmed; verify backend health and public still works; fix only actual blockers, check logs with secrets redacted, rollback protected env if unhealthy. ContentIntegration enables legacy endpoints too; verify scopes and no anonymous writes.
-2. PROD-02C.5 provision separate studio_mcp_readonly using operator CLI --t05-service-client=create, marker ServiceIdentity__WorkloadMcpClients__studio_mcp_readonly=true, only articles.read, secret generated/protected locally. See migration runbook exact command. No author/publish grants. CLI rotate does not change scopes; do not silently widen. Token client_credentials exact resource and scope; assert 2 tools content_health/get_operation_status, health works, write scope denied, wrong resource denied. Token/secret not pasted in chat. Read-only credentials may not satisfy full frozen Studio profile; report accurately.
-3. Fix remaining ImageSharp advisory GHSA-v76p-62qx-wwq2 (CVE-2026-106118) via supported patched dependency/license or verified replacement, or obtain separate explicit owner risk decision for write path. Do not suppress warning or conflate public/read-only acceptance with write access. Assess actual code reachability; avoid broad unrelated audit.
-4. PROD-02D production Studio integration: only after above and owner approval, create separate studio_mcp with articles.read, articles.draft.write, articles.publish, marker, active authorized author ID, approval KeyId/PublicKeyPem from Studio trusted worker, required delegated approval client flag. Studio private key stays Studio. Enable publish + delegated flags together, keep optional extensions off, customer disabled. Connect Studio profile content-article-mcp-v1 canonical origin with client credentials from vault. Verify 4-tool discovery, draft, signed publish, ledger reconciliation, no duplicate and public article readback; use approved production content only; no legacy REST fallback. Studio thumbnail end-to-end absent in frozen profile; report and schedule independently, do not expand tools silently.
-5. Separate optional customer OAuth stage (authorization code S256 PKCE, exact registered callback/consent, frontend server secret), only if requested. Payments deferred.
-6. Legacy Content API RETAIN/FREEZE/DEPRECATE until actual consumer inventory, pending/unknown operations reconciled, human admin route replacement verified; do not delete shared handlers, migrations/ledger or ordinary REST. Document retirement decision.
-7. Validate backup/restore runbook, protect keys/identity DB/operation ledger, record live state and exact SHA. Report what is done vs pending, no production-ready claim beyond actual tests. No unnecessary builds or tests, no surprise merges, destructive database changes, unsafe key regeneration or exposure of secrets. Work step-by-step, one server command block at a time, wait for real output.
+| Gate | Observed result |
+| --- | --- |
+| PROD-02C.4 public/health | PASS: backend, frontend and postgres healthy, nginx config valid, external /health 200, storefront 307 followed to 200, public initialize/list/call 200, 14 read-only tools, search products 2/3/4, anonymous legacy write 401, customer MCP 404, invalid Origin 403, .env.mcp 403 |
+| PROD-02C.5 reader | PASS: studio_mcp_readonly provisioned, token HTTP 200 (299s), initialize 200, initialized 202, exactly content_health/get_operation_status, health envelope 200 and articles.read only; draft and publish scope requests 400 invalid_request; wrong resource 400 invalid_target; public inventory unchanged |
+| PROD-02D.1 writer preparation | PASS: studio_mcp separately provisioned with articles.read, articles.draft.write, articles.publish; both client IDs exist; backend healthy; writer token/discovery and live draft/publish not yet verified |
+| PROD-02D.2A/B | PASS: separate RSA3072 approval pair generated, key valid; author 1 ContentEditor, key ID studio-luca-v1, public-key runtime SHA256 fingerprint matches, backend healthy; publish/delegated switches still false |
+| PROD-02D.3–5 | DEFERRED: Studio runtime/Vault/worker custody, exact four-tool discovery and controlled production signed publication/reconciliation/public readback; not required for Luca public/reader operation |
 
-Reference CI: Luca 3/3 (125 backend tests) at candidate; Studio 5/5 at f4a3164 (cross-runtime 48986316989, isolated Docker 48986316898), text integration accepted, thumbnail and production gates separate. Luca app deployment 49071203861 and infra test 49071450555 passed.
+Observed VPS infrastructure HEAD during regression: e296ab6f16c2863ad8e17bdbbee220ab187e3173. Running backend and frontend tags: 43a4426de65e7af8c0730318c329ff1a38f15cee. Studio PR #4 merged into master at fcd3ed68ba2e6d7b3f45d236310198a3657c6b48 on 2026-12-13; source merge is not a deployment. Evidence comes from owner-provided live terminal output and GitHub metadata, not agent SSH.
+
+### Current protected operator configuration (non-secret values only)
+
+```dotenv
+AgentInterface__ProductionEnabled=true
+AgentInterface__Enabled=true
+AgentInterface__ServiceEnabled=true
+AgentInterface__CustomerEnabled=false
+AgentInterface__PublicOrigin=https://lucaloupe.ir/
+ServiceIdentity__Enabled=true
+ServiceIdentity__Issuer=https://lucaloupe.ir/api/service-identity/
+ContentIntegration__Enabled=true
+ContentIntegration__PublishEnabled=false
+ContentIntegration__DelegatedApprovalEnabled=false
+ContentIntegration__PublicBaseUrl=https://lucaloupe.ir/
+ServiceIdentity__WorkloadMcpClients__studio_mcp_readonly=true
+ServiceIdentity__WorkloadMcpClients__studio_mcp=true
+ContentIntegration__RequiredDelegatedApprovalClients__studio_mcp=true
+ContentIntegration__Authors__studio_mcp=1
+ContentIntegration__ApprovalAuthorities__studio_mcp__KeyId=studio-luca-v1
+```
+
+The actual .env.mcp also contains the identity connection string, distinct PFX passwords/paths and public PEM. Restore them from protected backup; never copy this excerpt over the operator file. Current approval public SPKI SHA256 fingerprint: aa8cb650ad429fcfb7a6484d5b793151ee6a1480275c8a33651314bb8c5499ad. KeyId in content_health is null while delegated approval is disabled even if the configured public key is valid. Client identity is in structuredContent.client_id, not required in the health payload.
+
+The writer's scopes are persisted; PublishEnabled=false is not a blanket no-write switch: draft authorization is separate and may already allow drafting by the writer. Keep its credential protected and unused until intentional onboarding. Do not claim a writer scope denial or four-tool live inventory that was not tested. No extensions enabled for the frozen client; customer OAuth remains off and payments deferred.
+
+Owner directed leaving the known ImageSharp 3.1.11 advisory GHSA-v76p-62qx-wwq2 (CVE-2026-106118) unresolved and continuing Luca text-workload preparation (2026-12-13). Earlier public/reader-only risk decision is superseded for this limited text integration scope; not a fix, blanket vulnerability waiver or authorization to switch on publication now. No suppression, license workaround, dependency upgrade or rebuild was performed. Revisit before broader media/other capabilities or a changed release.
+
+
+## Operational inventory
+
+- Canonical https://lucaloupe.ir/, /opt/luca-prod, Compose project shop v5.6.0; backend loopback, postgres private. Nginx exact routes. External metadata both 200 and anonymous protected challenge 401 (2026-12-13).
+- LucaServiceIdentityDb owner postgres; dedicated non-superuser luca_mcp_identity CONNECT, schema USAGE, DML on 4 OpenIddict tables. Migration 20261211081706_InitialServiceIdentity; SQL /root/service-identity.sql SHA256 04db32fd26de8b661695e40536daba7e5afcabede88585d551b0606e59b02eaf, verified original artifact 16621925516.
+- Separate RSA3072 OAuth PFX under .mcp-secrets/identity, mount /run/luca-identity:ro, root:1654 and files 440 (actual backend UID/GID 1654); passwords in .env.mcp root 600.
+- Both OAuth client secrets exist on host at .mcp-secrets/studio_mcp_readonly.secret and .mcp-secrets/studio_mcp.secret (600 root:root). Restore rather than silently regenerate; secure transfer writer secret into Studio Vault when onboarding.
+- Approval pair currently staged in /root/studio-luca-approval/ (0700), approval.pem (0400 root), approval-public.pem (0644). Private key belongs to future Studio worker, not Luca container. Back up separately; move securely to actual Studio host and mount only in worker at connection-specific path with worker UID, mode 0400. No secrets in Git/chat.
+
+## Deferred handoff — when Studio is deployed (or another compatible authorized client is chosen)
+
+1. Use existing Studio MCP profile content-article-mcp-v1 with exact origin https://lucaloupe.ir and resource https://lucaloupe.ir/mcp/service; provision connection through owner workflow, secret in Vault. Bind exact workspace/brand/connection/client/origin/resource and public origin in operator destination/authority metadata. See Studio docs/implementation/T05-KEY-EGRESS.md; enforce TLS and controlled egress, no REST fallback. Register worker-only key mount with real UID, no API key mount.
+2. Keep publication/delegated flags off until the client and approval custody are ready and owner authorizes activation. Verify writer token and exact four tools (content_health, get_operation_status, create_article_draft, publish_article) without dispatching writes. Verify author configured, profile, client/resource and current scopes. Once authorized, enable publish/delegated together, keep independent delegated requirement and optional extensions off, confirm content_health signed_v1, correct key ID and readiness. No fabricated approvals.
+3. Only explicitly approved real content: draft, human approval, signed publish, reconcile ledger with original operation keys, no duplicate, public article readback. Never retry ambiguous outcomes with new keys. Thumbnail/media is separate and not supported by frozen Studio profile. Restore/backup drill remains operational work. Keep customer/payment disabled unless independently approved.
+4. Legacy REST RETAIN/FREEZE/DEPRECATE until consumer inventory, pending/unknown operations reconciled and admin route replacement verified; never delete shared handlers, migrations/ledger or ordinary REST prematurely.
+
+No SSH capability assumed. Owner executes real server commands, one stage at a time; no credential dumps. No claim of full production publishing acceptance. Reference CI: Luca 3/3 (125 backend tests); Studio 5/5 at f4a3164, cross-runtime 48986316989, isolated Docker 48986316898; Luca deployment 49071203861 and infra test 49071450555 passed.

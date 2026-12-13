@@ -7,15 +7,53 @@ Operational runbook for Luca Production. Read [PROD-01](LUC-MCP-PROD-01.md) and 
 - Application reference candidate: 0dc5e84db4134216e356b795d4a941e95d485611. Deployed master merge and backend/frontend image tag: 43a4426de65e7af8c0730318c329ff1a38f15cee. [App deployment](https://github.com/hamidrezafallahi/luca-dev/actions/runs/49071203861) successful.
 - Infrastructure PR #1 merged at 3bcf5f2ae6d120b0cc423a1e25d2c4cf41b1a6ff; [isolated proxy CI](https://github.com/hamidrezafallahi/luca-prod/actions/runs/49071450555) green. Current production clone was confirmed at that merge before later repository changes; check actual current SHA on each restore.
 - Canonical origin https://lucaloupe.ir/; /mcp, /mcp/service, /mcp/customer. TLS terminates at nginx; backend loopback 8080, postgres private. Compose project shop; working directory /opt/luca-prod; PostgreSQL 16, Compose v5.6.0; image nonroot UID/GID 1654:1654 (recheck on any new image).
-- Public MCP: confirmed initialize 200, 14 read-only tools, live search_products returned real products IDs 2, 3, 4 from outside VPS. ServiceIdentityDb already created, migrated and permissions applied; signing/encryption PFX generated and readable. Operator approved temporary ImageSharp advisory risk only for public and authenticated articles.read. On 2026-12-13 at 06:14 UTC, both public OAuth metadata endpoints returned HTTP 200 from Windows, with the exact canonical resource and issuer, client_credentials and RS256. At 06:15:55 UTC an external unauthenticated POST /mcp/service returned HTTP 401 with Bearer and exact resource_metadata challenge; anonymous denial verified. Post-activation public regression, backend health status and authenticated client acceptance remain pending. Customer, draft and publishing are NOT approved or verified.
-- Keep payment capabilities deferred, legacy REST retained pending consumer/unknown operation reconciliation, and Studio thumbnail end-to-end integration separate. No automatic widening of permissions or publication.
-- ImageSharp 3.1.11 advisory GHSA-v76p-62qx-wwq2 (CVE-2026-106118) unresolved. Patched dependency licensing/build or supported replacement must be addressed before write access unless explicitly separately approved. Track temporary read-only risk; no blanket risk acceptance.
+## Current operational checkpoint — 2026-12-13
+
+Luca MCP is a server inside Luca's ASP.NET Core backend; Studio is an optional remote client, not a runtime dependency. The standalone public/read-only production activation and Luca-side writer preparation are complete. Studio is not deployed; production publication has not been enabled or verified. Do not start Studio deployment as a prerequisite to operating Luca.
+
+| Gate | Observed result |
+| --- | --- |
+| PROD-02C.4 public/health | PASS: backend, frontend and postgres healthy, nginx config valid, external /health 200, storefront 307 followed to 200, public initialize/list/call 200, 14 read-only tools, search products 2/3/4, anonymous legacy write 401, customer MCP 404, invalid Origin 403, .env.mcp 403 |
+| PROD-02C.5 reader | PASS: studio_mcp_readonly provisioned, token HTTP 200 (299s), initialize 200, initialized 202, exactly content_health/get_operation_status, health envelope 200 and articles.read only; draft and publish scope requests 400 invalid_request; wrong resource 400 invalid_target; public inventory unchanged |
+| PROD-02D.1 writer preparation | PASS: studio_mcp separately provisioned with articles.read, articles.draft.write, articles.publish; both client IDs exist; backend healthy; writer token/discovery and live draft/publish not yet verified |
+| PROD-02D.2A/B | PASS: separate RSA3072 approval pair generated, key valid; author 1 ContentEditor, key ID studio-luca-v1, public-key runtime SHA256 fingerprint matches, backend healthy; publish/delegated switches still false |
+| PROD-02D.3–5 | DEFERRED: Studio runtime/Vault/worker custody, exact four-tool discovery and controlled production signed publication/reconciliation/public readback; not required for Luca public/reader operation |
+
+Observed VPS infrastructure HEAD during regression: e296ab6f16c2863ad8e17bdbbee220ab187e3173. Running backend and frontend tags: 43a4426de65e7af8c0730318c329ff1a38f15cee. Studio PR #4 merged into master at fcd3ed68ba2e6d7b3f45d236310198a3657c6b48 on 2026-12-13; source merge is not a deployment. Evidence comes from owner-provided live terminal output and GitHub metadata, not agent SSH.
+
+### Current protected operator configuration (non-secret values only)
+
+```dotenv
+AgentInterface__ProductionEnabled=true
+AgentInterface__Enabled=true
+AgentInterface__ServiceEnabled=true
+AgentInterface__CustomerEnabled=false
+AgentInterface__PublicOrigin=https://lucaloupe.ir/
+ServiceIdentity__Enabled=true
+ServiceIdentity__Issuer=https://lucaloupe.ir/api/service-identity/
+ContentIntegration__Enabled=true
+ContentIntegration__PublishEnabled=false
+ContentIntegration__DelegatedApprovalEnabled=false
+ContentIntegration__PublicBaseUrl=https://lucaloupe.ir/
+ServiceIdentity__WorkloadMcpClients__studio_mcp_readonly=true
+ServiceIdentity__WorkloadMcpClients__studio_mcp=true
+ContentIntegration__RequiredDelegatedApprovalClients__studio_mcp=true
+ContentIntegration__Authors__studio_mcp=1
+ContentIntegration__ApprovalAuthorities__studio_mcp__KeyId=studio-luca-v1
+```
+
+The actual .env.mcp also contains the identity connection string, distinct PFX passwords/paths and public PEM. Restore them from protected backup; never copy this excerpt over the operator file. Current approval public SPKI SHA256 fingerprint: aa8cb650ad429fcfb7a6484d5b793151ee6a1480275c8a33651314bb8c5499ad. KeyId in content_health is null while delegated approval is disabled even if the configured public key is valid. Client identity is in structuredContent.client_id, not required in the health payload.
+
+The writer's scopes are persisted; PublishEnabled=false is not a blanket no-write switch: draft authorization is separate and may already allow drafting by the writer. Keep its credential protected and unused until intentional onboarding. Do not claim a writer scope denial or four-tool live inventory that was not tested. No extensions enabled for the frozen client; customer OAuth remains off and payments deferred.
+
+Owner directed leaving the known ImageSharp 3.1.11 advisory GHSA-v76p-62qx-wwq2 (CVE-2026-106118) unresolved and continuing Luca text-workload preparation (2026-12-13). Earlier public/reader-only risk decision is superseded for this limited text integration scope; not a fix, blanket vulnerability waiver or authorization to switch on publication now. No suppression, license workaround, dependency upgrade or rebuild was performed. Revisit before broader media/other capabilities or a changed release.
+
 
 ## 2. What Git does NOT contain
 
 A git clone is not a full server backup. Preserve separately, encrypted at rest and in transit, with access limited to operators:
 - /opt/luca-prod/.env (shop DB, JWT, image tags, all existing app configuration); .env.mcp (MCP flags, identity connection, cert passwords, client markers, author mappings, approval PUBLIC keys); .env.mcp.customer only if used.
-- .mcp-secrets/identity/signing.pfx and encryption.pfx plus any secure client-secret backup. Do NOT regenerate signing/encryption keys during a move. Never commit them, passwords, bearer tokens or private keys. Studio's approval private key and client secret vault must be backed up on the Studio side too.
+- .mcp-secrets/identity/signing.pfx and encryption.pfx plus .mcp-secrets/studio_mcp_readonly.secret and .mcp-secrets/studio_mcp.secret (600 root:root). Do NOT regenerate signing/encryption keys during a move. Never commit them, passwords, bearer tokens or private keys. The approval pair is currently staged at /root/studio-luca-approval/ on the Luca VPS pending Studio deployment: approval.pem (0400) and approval-public.pem (0644), parent 0700. Preserve this separately in an encrypted operator/Studio custody backup; never mount the private key in Luca. When Studio is deployed, back up its Vault master, database and worker key separately under Studio's recovery procedure.
 - PostgreSQL logical dumps of OnlineShopDb and LucaServiceIdentityDb; role definitions, grants and identity migration history. Operation ledger is in the shop DB, not only identity DB. Keep both data sets and uploads consistent at cutover.
 - Docker volumes shop-uploads-prod, shop-backups-prod, shop-letsencrypt (TLS private keys and certbot account, separate from OAuth), shop-certbot-webroot as needed; existing automation volumes/config if used, and .deploy-state for image rollback. Record exact backend/frontend tags and actual digests, git commit, host/DNS, firewall, Docker networks, existing tooling, reverse proxy and GH deployment SSH secret setup. Do not copy Docker raw database files while PostgreSQL is running.
 - Keep a verified copy of service-identity.sql and its source commit (section 5). Backups containing OAuth private keys, password hashes, shop/customer records are highly sensitive. Do not upload to GitHub or chat.
@@ -35,6 +73,13 @@ cp -p .env .env.mcp "$B/"
 [ ! -f .env.mcp.customer ] || cp -p .env.mcp.customer "$B/"
 [ ! -f /root/service-identity.sql ] || cp -p /root/service-identity.sql "$B/"
 tar -C /opt/luca-prod -czf "$B/mcp-identity-keys.tar.gz" .mcp-secrets/identity
+# Both provisioned OAuth client secrets must exist for this checkpoint.
+for s in studio_mcp_readonly studio_mcp; do
+  test -s ".mcp-secrets/$s.secret" || { echo "Missing client recovery file: $s"; exit 1; }
+  install -m 600 ".mcp-secrets/$s.secret" "$B/$s.secret"
+done
+# Separately encrypt/back up /root/studio-luca-approval under Studio/operator custody.
+# Do not include approval.pem in a Luca container mount or shared backup.
 [ ! -d .deploy-state ] || tar -C /opt/luca-prod -czf "$B/deploy-state.tar.gz" .deploy-state
 git rev-parse HEAD > "$B/infra-sha.txt"
 docker inspect --format '{{.Config.Image}} {{.Image}}' shop-backend-prod shop-frontend-prod > "$B/images.txt"
@@ -61,14 +106,14 @@ Include automation-specific volumes if used. Verify dump lists, archives and che
 
 ### Target host restoration
 
-1. Install compatible Docker Engine, Compose >= 2.24, OpenSSL, curl, Git, configured SSH and firewall (public 80/443 only as needed plus authorized SSH). Clone luca-prod to /opt/luca-prod; select reviewed infra commit. Restore original .env and .env.mcp with mode 600 and correct canonical origin, image tags and connection addresses; restore keys/permissions, optional frontend consent env and deployment state. Keep MCP flags disabled initially in the active copy; preserve original flags in a private backup. Verify .env is not overwritten by examples; examples are not production credentials.
+1. Install compatible Docker Engine, Compose >= 2.24, OpenSSL, curl, Git, configured SSH and firewall (public 80/443 only as needed plus authorized SSH). Clone luca-prod to /opt/luca-prod; select reviewed infra commit. Restore original .env and .env.mcp with mode 600 and correct canonical origin, image tags and connection addresses; restore keys/permissions, optional frontend consent env and deployment state. Restore both client secret files to .mcp-secrets/ with root:root 0600; preserve approval key custody separately (only public PEM is needed by Luca). Verify directory ownership, PFX readability and public key fingerprint. Recheck author ID 1 maps to an active ContentEditor after shop restore. Keep MCP flags disabled initially in the active copy; preserve original flags in a private backup. Verify .env is not overwritten by examples; examples are not production credentials.
 2. On the target, start only postgres: docker compose -p shop -f docker-compose.prod.yml up -d --wait postgres. Check that target DBs are fresh/empty; create the same non-superuser identity login with the original identity password from the protected env (or rotate both deliberately). Review the globals file, restore required roles before restoring dumps. Create identity DB as postgres, revoke PUBLIC DB rights and grant CONNECT to identity role. Restore both dumps into the corresponding EMPTY databases with pg_restore --exit-on-error using postgres. Never restore over populated databases without separate approval. The normal compose postgres init can create an empty OnlineShopDb; use that DB after verifying emptiness.
 3. Example restore command (after target role/DB creation and backup verification; B points to transferred directory):
 ~~~bash
 docker exec -i shop-postgres-prod sh -c 'exec pg_restore --exit-on-error -U "$POSTGRES_USER" -d OnlineShopDb' < "$B/shop.dump"
 docker exec -i shop-postgres-prod sh -c 'exec pg_restore --exit-on-error -U "$POSTGRES_USER" -d LucaServiceIdentityDb' < "$B/identity.dump"
 ~~~
-Restore preserved volume archives only into NEW EMPTY named volumes before the application starts; use docker volume create and the same approved Alpine image with target volume mounted at /dst and archive directory read-only at /in, then tar -C /dst -xzf /in/<volume>.tar.gz. Never overwrite live volumes. For TLS either restore valid certbot volume or reissue through existing init-ssl.sh after DNS cutover; verify the full chain and canonical host without insecure curl options. Recheck identity role grants and key permissions. Do NOT apply a fresh identity migration or re-create clients on a successfully restored matching schema. Validate actual EF migration history and future migrations against pinned app version.
+Restore preserved volume archives only into NEW EMPTY named volumes before the application starts; use docker volume create and the same approved Alpine image with target volume mounted at /dst and archive directory read-only at /in, then tar -C /dst -xzf /in/<volume>.tar.gz. Never overwrite live volumes. For TLS either restore valid certbot volume or reissue through existing init-ssl.sh after DNS cutover; verify the full chain and canonical host without insecure curl options. Recheck identity role grants and key permissions. Do NOT apply a fresh identity migration or re-create clients on a successfully restored matching schema. Check both OpenIddict client records and existing scope/resource permissions, not raw secrets. If secret files are missing, plan an operator rotation rather than recreate the identity. Validate actual EF migration history and future migrations against pinned app version.
 4. Pull the exact known-good app images (record digests), docker compose config --quiet, start app services using existing compose/deploy procedure. Verify storefront and health, nginx -t and private port bindings. No new DB migrations beyond reviewed release. Re-enable previously authorized MCP flags in stages (sections 6-7) and verify clients. Reconfigure GitHub Actions VPS host/key/port and known-host trust for new server via authorized settings; check both luca-dev and luca-prod workflows. Do not print keys.
 5. Switch DNS and run external smoke tests from a workstation. Confirm no writes on old VPS. Keep old VPS isolated from writers and retain backups until approved. Revoke/rotate client secrets or certs only if lost/compromised or deliberately planned; restoring same keys/database preserves identity, grants and operation evidence, but expired/revoked tokens may require re-authentication. If hostname changes, OAuth issuer/resource and client grants are origin-bound: provision/migrate explicitly, do not silently reuse old resource grants.
 
@@ -200,9 +245,111 @@ The app entrypoint dotnet Api.dll runs operator CLI and exits before serving. If
 
 Token request: client_credentials, scope articles.read, resource https://lucaloupe.ir/mcp/service, token URL https://lucaloupe.ir/api/service-identity/token. Use Studio/MCP SDK or a protected temp file and curl --data-urlencode "client_secret@<secret-file>" (no terminal echo); store token privately, avoid verbose logs, Authorization Bearer via protected header file. Verify exactly content_health/get_operation_status (2 tools), content_health successful, no write tools, wrong scope/resource and unauthenticated calls denied, public tools unaffected. Do not claim production success until actual responses are obtained. The frozen Studio publication profile expects four tools: a read-only client is not yet a full Studio publication connection.
 
-After advisory fix or distinct explicit write-risk acceptance and owner approval: provision separate studio_mcp with articles.read, articles.draft.write, articles.publish, exact marker and active authorized author ID; Studio trusted worker generates approval key, configure only its public key + KeyId on Luca, require delegated approval for that client, enable publish/delegated flags together, keep extensions off. Read app operations for exact settings. Test signed publication and reconcile by original key before retry; no synthetic public article without explicit owner approval. Do not silently widen read-only client (current CLI rotate changes secret, not scopes; revoke read-only or retain intentionally). Keep customer OAuth separate, exact redirect and consent configuration, no automatic enablement.
+For fresh bootstrap only, after advisory fix or distinct explicit write-risk acceptance and owner approval: provision separate studio_mcp with articles.read, articles.draft.write, articles.publish, exact marker and active authorized author ID; Studio trusted worker generates approval key, configure only its public key + KeyId on Luca, require delegated approval for that client, enable publish/delegated flags together, keep extensions off. Read app operations for exact settings. Test signed publication and reconcile by original key before retry; no synthetic public article without explicit owner approval. Do not silently widen read-only client (current CLI rotate changes secret, not scopes; revoke read-only or retain intentionally). Keep customer OAuth separate, exact redirect and consent configuration, no automatic enablement.
+
+
+### 7A. Re-create the writer configuration only on a truly fresh installation
+
+Skip this entire subsection for a restored identity database/configuration. It records the successful 02D.1/02D.2 sequence without requiring Studio to be running. Never provision a duplicate client. The example uses /opt/luca-prod, shop, and current client names; confirm the target origin first.
+
+Before changes confirm publisher/delegated/customer flags false, backend healthy, and both client ID/secret file absence for a new writer. The read-only client can already exist.
+
+~~~bash
+cd /opt/luca-prod
+docker exec -i shop-postgres-prod sh -ec 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d LucaServiceIdentityDb' <<'SQL'
+SELECT "ClientId" FROM public."OpenIddictApplications"
+WHERE "ClientId" IN ('studio_mcp','studio_mcp_readonly') ORDER BY "ClientId";
+SQL
+docker exec -i shop-postgres-prod sh -ec 'exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d OnlineShopDb' <<'SQL'
+SELECT u."Id", r."RoleName" FROM public."Users" u
+JOIN public."Roles" r ON r."Id"=u."RoleId"
+WHERE u."IsActive" AND NOT u."IsDeleted"
+AND r."RoleName" IN ('ContentEditor','Admin','SuperAdmin')
+ORDER BY u."Id";
+SQL
+~~~
+
+Use an existing active ContentEditor where possible; ID 1 is the verified current shop author, not a universal seed assumption. Back up .env.mcp (600) before changing. Add these entries exactly once (check for duplicates; leave publish/delegated/customer false):
+
+~~~dotenv
+ServiceIdentity__WorkloadMcpClients__studio_mcp=true
+ContentIntegration__RequiredDelegatedApprovalClients__studio_mcp=true
+~~~
+
+Apply with the backend-only compose recreation in section 7, and only then provision with the existing CLI:
+~~~bash
+(
+set -eu
+set +x
+umask 077
+cd /opt/luca-prod
+secret=.mcp-secrets/studio_mcp.secret
+test ! -e "$secret"
+openssl rand -hex 32 | tr -d '\n' > "$secret"
+chmod 600 "$secret"
+export ServiceIdentity__Provision__ClientId=studio_mcp
+export ServiceIdentity__Provision__Scopes__0=articles.read
+export ServiceIdentity__Provision__Scopes__1=articles.draft.write
+export ServiceIdentity__Provision__Scopes__2=articles.publish
+ServiceIdentity__Provision__ClientSecret=$(cat "$secret")
+export ServiceIdentity__Provision__ClientSecret
+docker compose -p shop -f docker-compose.prod.yml run --rm --no-deps -T \
+  -e ServiceIdentity__Provision__ClientId -e ServiceIdentity__Provision__Scopes__0 \
+  -e ServiceIdentity__Provision__Scopes__1 -e ServiceIdentity__Provision__Scopes__2 \
+  -e ServiceIdentity__Provision__ClientSecret backend --t05-service-client=create
+)
+~~~
+If the CLI fails, preserve secret file and reconcile the existing identity record; do not rerun blindly. Never persist provisioning inputs in long-running .env.mcp.
+
+For fresh approval authority only (not on a normal server move), generate the separate RSA3072 approval pair on trusted Studio/operator host in a NEW mode-0700 directory under umask 077:
+~~~bash
+(
+set -eu
+umask 077
+KEY_DIR=/root/studio-luca-approval
+test ! -e "$KEY_DIR"
+install -d -m 700 "$KEY_DIR"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$KEY_DIR/approval.pem"
+openssl pkey -in "$KEY_DIR/approval.pem" -pubout -out "$KEY_DIR/approval-public.pem"
+chmod 400 "$KEY_DIR/approval.pem"
+chmod 644 "$KEY_DIR/approval-public.pem"
+openssl pkey -in "$KEY_DIR/approval.pem" -check -noout
+openssl pkey -pubin -in "$KEY_DIR/approval-public.pem" -outform DER | openssl dgst -sha256
+)
+~~~
+Only transfer the PUBLIC PEM to Luca if keys are generated elsewhere. Keep the private key separate for future Studio worker. On Luca, verify the expected fingerprint, then back up .env.mcp and add a single author mapping and KeyId (current values shown; confirm fresh author and chosen key ID). Encode public PEM in Compose env_file as a double-quoted string with escaped newline characters; do not paste literal PEM lines without proper encoding:
+~~~bash
+cd /opt/luca-prod
+python3 - <<'PY'
+import json
+from pathlib import Path
+p = Path(".env.mcp")
+pem = Path("/root/studio-luca-approval/approval-public.pem").read_text().strip()
+assert pem.startswith("-----BEGIN PUBLIC KEY-----") and pem.endswith("-----END PUBLIC KEY-----")
+assert "PRIVATE KEY" not in pem
+keys = {
+    "ContentIntegration__Authors__studio_mcp": "1",
+    "ContentIntegration__ApprovalAuthorities__studio_mcp__KeyId": "studio-luca-v1",
+    "ContentIntegration__ApprovalAuthorities__studio_mcp__PublicKeyPem": json.dumps(pem),
+}
+existing = p.read_text().splitlines()
+assert not any(line.startswith(k + "=") for k in keys for line in existing)
+with p.open("a") as f:
+    f.write("\n" + "\n".join(k + "=" + v for k, v in keys.items()) + "\n")
+PY
+chmod 600 .env.mcp
+~~~
+Change the example public PEM path if transferred separately. Apply backend-only recreation as in section 7. Compare runtime public key fingerprint with trusted public file:
+~~~bash
+docker exec shop-backend-prod printenv ContentIntegration__ApprovalAuthorities__studio_mcp__PublicKeyPem | openssl pkey -pubin -outform DER | openssl dgst -sha256
+docker exec shop-backend-prod printenv ContentIntegration__Authors__studio_mcp
+docker exec shop-backend-prod printenv ContentIntegration__ApprovalAuthorities__studio_mcp__KeyId
+docker exec shop-backend-prod printenv ContentIntegration__PublishEnabled
+docker exec shop-backend-prod printenv ContentIntegration__DelegatedApprovalEnabled
+~~~
+Expected on current checkpoint: matching fingerprint, 1, studio-luca-v1, false, false. No publication or Studio deployment required. Do not interpret disabled publishing as a general draft lock. Deferred onboarding and publication acceptance are in [handoff](LUC-MCP-PROD-HANDOFF.md).
 
 ## 8. Acceptance and rollback checklist
 
-Verify running tag, docker health, TLS, Nginx routing, no backend/Postgres public ports, Public MCP initialize/list/call, metadata, anonymous denial, read-only client scope isolation, token and health, key backups, actual identity migration and grants. For full release separately verify signed publish, no duplicate, reconciliation, public article and thumbnail as applicable, legacy consumer inventory and advisory disposition. Studio thumbnail transport remains a separate capability gap. Keep legacy Content API until verified consumer migration and drain.
+Verify running tag, docker health, TLS, Nginx routing, no backend/Postgres public ports, Public MCP initialize/list/call, metadata, anonymous denial, read-only client scope isolation, token and health, key backups, actual identity migration and grants. On restore of the 2026-12-13 checkpoint also verify both client records, author mapping, public key fingerprint and unchanged disabled publication/delegated/customer flags. Studio is not required for these checks. For full release separately verify signed publish, no duplicate, reconciliation, public article and thumbnail as applicable, legacy consumer inventory and advisory disposition. Studio thumbnail transport remains a separate capability gap. Keep legacy Content API until verified consumer migration and drain.
 Rollback: disable service/content/identity coherently (and customer if enabled), preserve public flags if intended; restore protected env, recreate backend at known-good image, reload proxy. If compromise, revoke/rotate via operator CLI and coordinate Studio, not blind deletion of keys or databases. If moving hosts, stop target writes before switching back and reconcile changes. Never down-migrate blindly. Document observed results without credentials.
