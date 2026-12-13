@@ -80,8 +80,8 @@ test "$(req -f https://shop.example.test/fa)" = "frontend:/fa"
 test "$(req -f https://shop.example.test/api/ordinary)" = "backend:/api/ordinary|||https"
 # Synthetic values only. Verify edge routing still preserves the query for
 # the application while the access log omits both query and Referer.
-marker="synthetic-consent-query-$"
-refmarker="synthetic-consent-referer-$"
+marker="synthetic-consent-query-only"
+refmarker="synthetic-consent-referer-only"
 test "$(req -f -H "Referer: https://shop.example.test/?state=$refmarker" "https://shop.example.test/auth/agent-consent?state=$marker")" = "frontend:/auth/agent-consent?state=$marker"
 test "$(req -f -H "Referer: https://shop.example.test/?state=$refmarker" "https://shop.example.test/api/service-identity/authorize?state=$marker")" = "backend:/api/service-identity/authorize?state=$marker|||https"
 proxylog="$(docker logs "$net-proxy" 2>&1)"
