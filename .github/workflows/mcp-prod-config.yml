@@ -6,6 +6,8 @@ on:
       - 'docker-compose.prod.yml'
       - '.env.mcp*.example'
       - 'scripts/test-mcp-proxy.sh'
+      - 'scripts/provision-customer-mcp.sh'
+      - 'scripts/test-customer-provisioning.sh'
       - '.github/workflows/mcp-prod-config.yml'
 permissions:
   contents: read
@@ -15,5 +17,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Validate customer provisioning input handling (offline)
+        run: bash scripts/test-customer-provisioning.sh
       - name: Validate compose and actual Nginx routing with disposable upstreams
         run: bash scripts/test-mcp-proxy.sh
