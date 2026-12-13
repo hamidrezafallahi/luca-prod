@@ -78,4 +78,17 @@ for path in /.env /.git/config /.well-known/unregistered /api/.env; do
 done
 test "$(req -f https://shop.example.test/fa)" = "frontend:/fa"
 test "$(req -f https://shop.example.test/api/ordinary)" = "backend:/api/ordinary|||https"
-echo "MCP proxy routing, forwarded headers, dot-file denial and existing routes passed."
+# Synthetic values only. Verify edge routing still preserves the query for
+# the application while the access log omits both query and Referer.
+marker="synthetic-consent-query-$"
+refmarker="synthetic-consent-referer-$"
+test "$(req -f -H "Referer: https://shop.example.test/?state=$refmarker" "https://shop.example.test/auth/agent-consent?state=$marker")" = "frontend:/auth/agent-consent?state=$marker"
+test "$(req -f -H "Referer: https://shop.example.test/?state=$refmarker" "https://shop.example.test/api/service-identity/authorize?state=$marker")" = "backend:/api/service-identity/authorize?state=$marker|||https"
+proxylog="$(docker logs "$net-proxy" 2>&1)"
+grep -Eq '"GET /auth/agent-consent HTTP/[0-9.]+" 200 ' <<< "$proxylog"
+grep -Eq '"GET /api/service-identity/authorize HTTP/[0-9.]+" 200 ' <<< "$proxylog"
+if grep -Fq "$marker" <<< "$proxylog" || grep -Fq "$refmarker" <<< "$proxylog"; then
+  echo "Sensitive synthetic OAuth access-log marker leaked" >&2
+  exit 1
+fi
+echo "MCP proxy routing, forwarded headers, OAuth access-log minimization, dot-file denial and existing routes passed."
