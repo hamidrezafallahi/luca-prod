@@ -65,3 +65,34 @@ Owner directed leaving the known ImageSharp 3.1.11 advisory GHSA-v76p-62qx-wwq2 
 4. Legacy REST RETAIN/FREEZE/DEPRECATE until consumer inventory, pending/unknown operations reconciled and admin route replacement verified; never delete shared handlers, migrations/ledger or ordinary REST prematurely.
 
 No SSH capability assumed. Owner executes real server commands, one stage at a time; no credential dumps. No claim of full production publishing acceptance. Reference CI: Luca 3/3 (125 backend tests); Studio 5/5 at f4a3164, cross-runtime 48986316989, isolated Docker 48986316898; Luca deployment 49071203861 and infra test 49071450555 passed.
+
+## LUC-MCP-17 — Customer activation preparation (2026-12-13)
+
+The application already implements the 15-tool customer profile and authorization-code + S256 PKCE flow. Production Compose already supplies separate backend and frontend env files and the proxy routes the customer resource to the backend. The existing consent bridge remains at /auth/agent-consent. This candidate minimizes edge access logs for MCP/OAuth and that consent route: log method, normalized path, protocol, status and byte count without query or Referer, preserve the original upstream request. Synthetic proxy CI must pass before any authorized ingress rollout. This is access-log minimization only, not a claim that upstream/error logs or all telemetry are redacted; review those separately before live authorization.
+
+Activation is blocked until an actual compatible MCP client and its exact HTTPS callback are selected, the current deployed images and infrastructure are verified, and release/risk approval covers customer data. No dynamic registration, localhost callback, or invented client ID. Start with a dedicated public customer-client-* ID and customer.profile.read only; additional address/order/cart read grants and cart.write require separate explicit consent and registration permissions. No payment or checkout scope. Do not copy the existing Studio workload credentials.
+
+Operator preflight (read-only; run in /opt/luca-prod):
+
+    git rev-parse HEAD
+    docker inspect --format '{{.Name}} {{.Config.Image}} {{.State.Health.Status}}' shop-backend-prod shop-frontend-prod shop-postgres-prod
+    docker exec shop-nginx-prod nginx -t
+    docker compose -p shop -f docker-compose.prod.yml config --quiet
+
+Never print full container environments or resolved Compose config. After approved ingress rollout, set the exact HTTPS consent origin and issuer, create the frontend-only .env.mcp.customer from its example with a protected random >=32-byte secret, preserve all existing backend workload settings, and provision a new public client through the reviewed --luca-customer-client=create operator entry point with exact callback, explicit marker and minimum scope. Provisioning requires CustomerEnabled and ServiceIdentity Enabled in the one-shot process; the running service can remain disabled until setup is complete. Use direct exec-form entrypoint (dotnet Api.dll), not shell export of hyphenated client marker names. Check the actual running image tag and approved backup before restarting either service. Do not overwrite .env.mcp or regenerate existing OAuth certificates. Set backend CustomerEnabled only after prerequisites; recreate services via approved operator procedure, with health checks and proxy validation.
+
+Acceptance: exact discovery/401 challenge, real compatible client authorization with state and S256, browser login/consent/deny and exact callback, token exchange and scoped own-profile call, grant revocation and rejection of subsequent calls. Verify public/workload profiles unaffected. In isolated staging, additionally verify cart revision conflicts, ownership, clear-cart human confirmation and no payment/order side effects before allowing broader scopes. Never use another customer's account or real cart for synthetic tests. On failure disable customer resource, preserve other resources, revoke grants/client while provisioning configuration remains available, and remove frontend-only consent configuration if necessary under operator control. No live activation, provisioning or deploy performed by this candidate.
+
+### LUC-MCP-17C — first public customer client (operator candidate)
+
+Luca source has subsequently merged LUC-PAY-05 at `68da93a3ecef22eadcab4208d7441670b53528ba`, adding `customer.payments.read` and `customer.checkout.prepare`. The first customer pilot deliberately excludes both, as well as address, order and cart scopes. The operator helper hardcodes `customer.profile.read` only. It does not activate the endpoint, persist an allowlist marker, issue tokens or create a client secret. Confirm release/advisory disposition, identity backup, approved ingress rollout and actual compatible public client (authorization code + S256, explicit resource, registered exact HTTPS redirect) before executing the write. Do not run during a concurrent deploy or edit of operator configuration. The approved backend SHA must identify the reviewed, currently healthy deployed image, not merely the latest source commit. The input check does not prove callback ownership or client compatibility.
+
+From the reviewed checkout at /opt/luca-prod, replace the three placeholders with operator-confirmed values (the callback is public metadata, not a credential):
+
+```bash
+bash scripts/provision-customer-mcp.sh --validate '<customer-client-id>' '<exact-https-callback>' '<approved-backend-sha>'
+# Only after operator authorization and the prerequisites above:
+bash scripts/provision-customer-mcp.sh --create '<customer-client-id>' '<exact-https-callback>' '<approved-backend-sha>'
+```
+
+The helper validates inputs, checks the healthy running image, current disabled customer flag and canonical issuer, checks that the Compose image resolves to the same image ID, and invokes the reviewed one-shot CLI with transient command-line configuration. It does not print resolved configuration or secrets. Do not repeat creation if the outcome is uncertain; inspect the persisted client/grant metadata first. A successful one-shot exit is not evidence of browser consent or MCP access. Record only the approved client ID, exact redirect, scope, image SHA and sanitized result. Keep CustomerEnabled=false and do not persist a runtime marker until stage 17D is authorized. Offline CI verifies input handling only; it does not provision a real or synthetic identity store. No live registration, merge or deployment has been executed by this candidate.
