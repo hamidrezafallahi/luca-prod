@@ -44,6 +44,8 @@ http {
   }
 }
 EOF
+mkdir "$tmp/proxy-logs"
+touch "$tmp/proxy-logs/access.log"
 docker network create "$net" >/dev/null
 docker run -d --name "$net-backend" --network "$net" --network-alias backend \
   -v "$tmp/backend.conf:/etc/nginx/nginx.conf:ro" "$image" >/dev/null
@@ -54,7 +56,8 @@ docker run -d --name "$net-proxy" --network "$net" -p 127.0.0.1::443 \
   -v "$PWD/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro" \
   -v "$PWD/docker/nginx/conf.d/production.conf:/etc/nginx/templates/default.conf.template:ro" \
   -v "$PWD/nginx_configs/ssl-dhparams.pem:/etc/nginx/ssl-dhparams.pem:ro" \
-  -v "$tmp:/test-certs:ro" "$image" >/dev/null
+  -v "$tmp:/test-certs:ro" \
+  -v "$tmp/proxy-logs:/var/log/nginx" "$image" >/dev/null
 port="$(docker port "$net-proxy" 443/tcp | cut -d: -f2)"
 req() {
   curl -sS --cacert "$tmp/fullchain.pem" --connect-to "shop.example.test:443:127.0.0.1:$port" "$@"
@@ -64,18 +67,39 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 docker exec "$net-proxy" nginx -t
+fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
+echo "Checking MCP and OAuth upstream routing..."
 for path in /mcp /mcp/service /mcp/customer \
   /.well-known/oauth-protected-resource/mcp/service \
   /.well-known/oauth-protected-resource/mcp/customer \
   /.well-known/oauth-authorization-server/api/service-identity/ \
   /api/service-identity/.well-known/openid-configuration \
   /api/service-identity/jwks /api/service-identity/token /api/service-identity/authorize; do
-  test "$(req -f "https://shop.example.test$path")" = "backend:$path|||https"
+  test "$(req -f "https://shop.example.test$path")" = "backend:$path|||https" || fail "backend route $path"
 done
-test "$(req -f -X POST -H 'Authorization: Bearer synthetic-ci' -H 'Origin: https://shop.example.test' https://shop.example.test/mcp/service)" = "backend:/mcp/service|Bearer synthetic-ci|https://shop.example.test|https"
+test "$(req -f -X POST -H 'Authorization: Bearer synthetic-ci' -H 'Origin: https://shop.example.test' https://shop.example.test/mcp/service)" = "backend:/mcp/service|Bearer synthetic-ci|https://shop.example.test|https" || fail "MCP forwarded headers"
 for path in /.env /.git/config /.well-known/unregistered /api/.env; do
-  test "$(req -o /dev/null -w '%{http_code}' "https://shop.example.test$path")" = 403
+  test "$(req -o /dev/null -w '%{http_code}' "https://shop.example.test$path")" = 403 || fail "dot-file denial $path"
 done
-test "$(req -f https://shop.example.test/fa)" = "frontend:/fa"
-test "$(req -f https://shop.example.test/api/ordinary)" = "backend:/api/ordinary|||https"
-echo "MCP proxy routing, forwarded headers, dot-file denial and existing routes passed."
+test "$(req -f https://shop.example.test/fa)" = "frontend:/fa" || fail "storefront route"
+test "$(req -f https://shop.example.test/api/ordinary)" = "backend:/api/ordinary|||https" || fail "ordinary API route"
+echo "Existing routes passed; checking synthetic OAuth query and Referer..."
+# Synthetic values only. Verify edge routing still preserves the query for
+# the application while the access log omits both query and Referer.
+marker="synthetic-consent-query-only"
+refmarker="synthetic-consent-referer-only"
+test "$(req -f -H "Referer: https://shop.example.test/?state=$refmarker" "https://shop.example.test/auth/agent-consent?state=$marker")" = "frontend:/auth/agent-consent?state=$marker" || fail "consent query forwarding"
+test "$(req -f -H "Referer: https://shop.example.test/?state=$refmarker" "https://shop.example.test/api/service-identity/authorize?state=$marker")" = "backend:/api/service-identity/authorize?state=$marker|||https" || fail "authorization query forwarding"
+# The official container normally points access.log to stdout. Docker's log
+# driver can lag behind a completed HTTP request. Read a dedicated disposable
+# file after graceful shutdown, which also flushes the inherited main buffer.
+docker exec "$net-proxy" nginx -s quit || fail "graceful proxy shutdown"
+test "$(timeout 20s docker wait "$net-proxy")" = 0 || fail "proxy exit status"
+proxylog="$(cat "$tmp/proxy-logs/access.log")" || fail "read isolated access log"
+grep -Eq '"GET /auth/agent-consent HTTP/[0-9.]+" 200 ' <<< "$proxylog" || fail "consent access-log entry missing"
+grep -Eq '"GET /api/service-identity/authorize HTTP/[0-9.]+" 200 ' <<< "$proxylog" || fail "authorization access-log entry missing"
+if grep -Fq "$marker" <<< "$proxylog" || grep -Fq "$refmarker" <<< "$proxylog"; then
+  echo "Sensitive synthetic OAuth access-log marker leaked" >&2
+  exit 1
+fi
+echo "MCP proxy routing, forwarded headers, OAuth access-log minimization, dot-file denial and existing routes passed."
