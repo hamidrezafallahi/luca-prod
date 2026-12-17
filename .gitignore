@@ -14,6 +14,7 @@ USER_TODO.md
 DEPLOY.md
 !.env.mcp.example
 !.env.mcp.customer.example
+!.env.payments.example
 .mcp-secrets/
 *.pfx
 *.p12

@@ -1,5 +1,43 @@
 # LUC-MCP-PROD-01 — controlled production configuration
 
+## Current local configuration — 2026-12-17
+
+The [current handoff](LUC-MCP-PROD-HANDOFF.md) supersedes historical deployment status below.
+Compose >=2.24 reads backend `.env`, optional `.env.mcp`, then optional `.env.payments` in that
+order; later values override earlier ones. Put MCP/OAuth and merchant secrets in their backend-only
+files, never shared `.env`, frontend consent file, nginx, postgres, images or NEXT_PUBLIC_ variables.
+Frontend alone receives `.env.mcp.customer` for its server-side consent bridge. Templates remain
+disabled/test/unapproved; create protected operator files only when authorized, never overwrite
+existing files or certificates. Public/customer/service activation and publication are separate gates.
+
+Configure `CustomerOAuth__DataProtectionKeyDirectory=/run/luca-checkout-keys` in backend `.env.mcp`.
+Before recreating backend, prepare the writable host key directory with the actual image UID/GID,
+restricted modes and encrypted storage; follow [backup/restore](LUC-MCP-SERVER-MIGRATION.md).
+The read-only OAuth certificates and stable consent secret are separate recovery requirements.
+
+Kartik variables are documented in `.env.payments.example`; test mode cannot serve live customer
+orders. Use matching live credentials/store, stable unique namespace, HTTPS callback, webhook
+secret and fee payer only after merchant acceptance; verify TOMAN currency before release approval.
+Keep the method inactive and `Kartik__ReleaseApproved=false` until accepted. Existing bank adapter
+and admin provider status/health/order controls remain. No automatic money-transfer MCP tool.
+
+Existing `/api/` routing forwards raw signed webhook POSTs and Authorization; frontend routing
+handles `/fa/payment`, `/en/payment`, BFF and consent. API/frontend caching is off, and `mcp_safe`
+access logging omits query and Referer. MCP still forwards Origin so the backend can reject it;
+do not remove that guard. Validate final Compose quietly and nginx in an appropriate local/staging
+runtime; run no production services just to validate syntax. A later same-day local
+continuation still lacked Docker Engine and a local nginx binary, so `nginx -t` and the
+isolated `scripts/test-mcp-proxy.sh` fixture were not executed.
+
+Backend env/mount changes require an authorized backend recreation at a verified immutable app
+tag using existing `deploy.sh`; nginx-only infra rollout is insufficient. Coordinate app and infra
+versions, review pending content/payment cutover gates and migrations, verify actual deployed tags,
+provision exact-resource service clients or exact-HTTPS-redirect customer clients with S256 and consent,
+then run separately authorized publication and human-confirmed shopping acceptance. No server
+activation or provider request was performed during this local source task.
+
+## Historical production preparation
+
 Application merge: [43a4426de65e7af8c0730318c329ff1a38f15cee](https://github.com/hamidrezafallahi/luca-dev/commit/43a4426de65e7af8c0730318c329ff1a38f15cee).
 [Application operations and release gates](https://github.com/hamidrezafallahi/luca-dev/blob/43a4426de65e7af8c0730318c329ff1a38f15cee/.docs/LUC-MCP-OPERATIONS.md).
 Historical infrastructure preparation instructions follow. The live checkpoint below supersedes the original unactivated status; do not rerun fresh setup on the existing installation.

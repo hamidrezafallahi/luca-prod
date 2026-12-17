@@ -43,6 +43,8 @@ services:
       # Optional backend-only operator configuration (Compose >= 2.24).
       - path: .env.mcp
         required: false
+      - path: .env.payments
+        required: false
     environment:
       # Swagger is reached only through an SSH tunnel to 127.0.0.1:${BACKEND_PORT}; nginx keeps /swagger closed.
       Swagger__Enabled: ${Swagger__Enabled:-true}
@@ -51,6 +53,8 @@ services:
       - backups_prod:/app/backups
       # Persistent OAuth keys, kept outside the image and read-only.
       - ./.mcp-secrets/identity:/run/luca-identity:ro
+      # Pre-create with the pinned backend image UID/GID and mode 700.
+      - ./.mcp-secrets/checkout-keys:/run/luca-checkout-keys
     depends_on:
       postgres:
         condition: service_healthy

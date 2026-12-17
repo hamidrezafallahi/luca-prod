@@ -1,4 +1,57 @@
-# Luca MCP — operational handoff (2026-12-13)
+# Luca MCP — operational handoff
+
+## Current local source — 2026-12-17
+
+This section supersedes historical checkpoints below; no live host was inspected.
+Application historical baseline: master `2009c81901842582bda8fe71f9e8751c3ff37c1e`;
+infrastructure historical baseline: master `abff7cda347e83ff83158c14c82bd1a8f8b7bd6d`.
+Current Git metadata was not queried; no branch, commit, push, CI or deployment was performed.
+
+- Existing storefront/admin REST and one in-process MCP server remain. Resources:
+  `/mcp`, `/mcp/customer`, `/mcp/service`. Source inventory: 14 + 20 + 21 = 55 tools;
+  authorized protocol discovery remains authoritative. Studio is optional.
+- All six `/api/content/v2` routes are retired in the app source. Before cutover,
+  inventory external consumers and reconcile pending/ambiguous operations with original keys.
+  The former integration admin preview/approval has no active HTTP adapter. Ordinary Blogs
+  CRUD is not equivalent approval. Migrate any dependent workflow to the existing signed
+  delegated approval flow, or explicitly scope a necessary site-admin workflow before deploying.
+  Shared handlers, ownership, approval, audit, idempotency and migrations remain intact.
+- Compose now loads optional `.env.payments` only into backend, after `.env.mcp`, and mounts
+  persistent writable checkout keys only there. OAuth certificate mount remains read-only.
+  No new service or named volume. `.env.mcp.example` sets the checkout key directory;
+  `.env.payments.example` defaults to test/unapproved. Real operator files were untouched.
+- `.env.example` now uses blank credential slots and explicit image/database placeholders,
+  with canonical `lucaloupe.ir`. Never overwrite real operator configuration with this template.
+- Nginx retains existing MCP/OAuth/consent routing. API and frontend proxy locations disable
+  proxy caching and use `mcp_safe` access logs without query/Referer. Authorization, Origin,
+  transport headers and raw webhook bytes retain default proxy forwarding. This is access-log
+  minimization, not proof that application/error logs are redacted.
+- Multi-provider resolver, Kartik and bank adapters remain unchanged. Set merchant secrets only
+  in backend `.env.payments` (mode 600). Verify TOMAN currency, matching live store, namespace,
+  callback `https://lucaloupe.ir/fa/payment`, fee payer and signed webhook
+  `https://lucaloupe.ir/api/payments/webhooks/kartik` before approving and activating a method.
+  ReleaseApproved and an active method are both required; human checkout/payment confirmation remains.
+- Prepare checkout-key ownership and encrypted backup/restore before any backend recreation;
+  see [migration](LUC-MCP-SERVER-MIGRATION.md) and [configuration](LUC-MCP-PROD-01.md).
+  `deploy.sh` already reads Compose when recreating backend; no deployment-script rewrite is needed.
+  Infrastructure-only nginx recreation does not apply backend env or mounts.
+- Release still needs actual image verification, secrets/certificates/consent configuration,
+  exact customer callback registration, publication authority/flags and separately authorized
+  article/payment acceptance. ImageSharp GHSA-v76p-62qx-wwq2 remains unresolved; no new waiver.
+
+Local validation is recorded in the application `.docs/LUC-MCP-FINAL-HANDOFF.md`.
+Earlier same-day `docker compose -f docker-compose.prod.yml config --quiet` passed (exit 0)
+and is not repeated here: this continuation changed no Compose/Nginx/env templates.
+Static recheck still shows backend-only payment injection/key mount and blank Kartik secret
+slots in `.env.payments.example`. Docker Engine's Linux named pipe remains absent; nginx
+runtime/proxy smoke (`scripts/test-mcp-proxy.sh`) and PostgreSQL-backed protected MCP tests
+were not run (`T05_TEST_CONNECTION` unset, no local port 5432). No frontend/payment code
+change, provider call, schema migration, Git, deploy or live host change. The app plugin
+cache `C:\fallahi\luca-dev\.codex\plugins\cache` was inspected (no reparse points) and deleted;
+agent definitions and standards were kept. Historical server/CI evidence below is not
+validation of these local changes.
+
+## Historical operational handoff — 2026-12-13
 
 Repositories:
 - [luca-dev](https://github.com/hamidrezafallahi/luca-dev), app PR #4 merged; running image tag 43a4426de65e7af8c0730318c329ff1a38f15cee.

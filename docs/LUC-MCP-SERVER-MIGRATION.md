@@ -1,5 +1,50 @@
 # Luca MCP — server migration, disaster recovery and fresh bootstrap
 
+## Current local additions — 2026-12-17
+
+Use the [current source contract and cutover gates](LUC-MCP-PROD-HANDOFF.md) before the
+historical recovery examples below. None of these server commands were executed locally.
+A later same-day continuation did not change this infrastructure source; Docker Engine was
+still unavailable, so UID/GID was not resolved from a live image.
+
+The optional backend-only `.env.payments` and `.mcp-secrets/checkout-keys` must join the
+protected recovery set. Preserve original merchant account/environment/namespace, fee policy
+and webhook secret while attempts remain unresolved. Back up shop payment/webhook records,
+identity DB, media, OAuth certificates/passwords, frontend consent secret and checkout key ring
+consistently after quiescing writes. Preserve `Luca.CustomerCheckout` application discriminator.
+Do not regenerate keys during migration or restore only the database while discarding its key ring.
+
+Before backend recreation, resolve UID/GID from the exact approved backend image (Dockerfile
+uses `USER app`; historical image was 1654:1654, recheck). For a fresh directory only, as an
+authorized host operator, replace UID/GID below with verified numbers:
+
+```bash
+install -d -m 700 -o <backend-uid> -g <backend-gid> .mcp-secrets/checkout-keys
+```
+
+For an existing key ring preserve files, verify ownership/read-write access without printing
+key material, and restrict directory/files to backend plus authorized backup operators (700/600).
+Never use chmod 777. The backend mount is writable; the separate OAuth PFX mount is read-only.
+Use encrypted host storage and encrypted off-host backups: persistence alone is not encryption
+at rest, and this app does not configure an XML key encryptor. Restore ownership and modes on
+the target before starting backend; do not let Docker silently create a root-owned key directory.
+Share the protected ring across replicas of this deployment only. Test a restore in isolation,
+including an existing encrypted checkout proposal while still valid, and fresh human consent.
+
+Add `.env.payments` (if present) to the protected env backup, and archive the complete checkout
+key directory with modes/ownership while writes are quiesced. Restore both before customer MCP
+activation. Keep the existing identity/client/approval backups described below; never mount an
+external client's signing private key into Luca. Verify both application and identity migration
+histories against the chosen app image; no new migration is introduced by this finalization.
+
+Rollback: first disable new payment dispatch via method/release controls; preserve reconciliation,
+webhook processing and original immutable binding/configuration for pending attempts. Reconcile
+ambiguous content with original operation keys. Do not down-migrate a populated ledger, replay an
+uncertain create, rotate keys or revert to a binary incompatible with bound payments. Prefer a
+compatible forward fix. Keep the source host quiescent until target acceptance or controlled rollback.
+
+## Historical recovery procedure
+
 Operational runbook for Luca Production. Read [PROD-01](LUC-MCP-PROD-01.md) and [application operations](https://github.com/hamidrezafallahi/luca-dev/blob/43a4426de65e7af8c0730318c329ff1a38f15cee/.docs/LUC-MCP-OPERATIONS.md) together with this guide.
 
 ## 1. Baseline and authority (2026-12-13)
