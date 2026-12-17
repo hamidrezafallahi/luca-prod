@@ -1,5 +1,21 @@
 # Luca MCP — operational handoff
 
+## Final local closeout — this execution (2026-12-17)
+
+No luca-prod source, Compose, Nginx, env template, script or real operator file was changed by
+this execution. The only source change was the luca-dev test-project EF Core Relational 10.0.16
+alignment; local build/test results are recorded in the application final handoff. GitHub
+workflow successes in the task handoff and the historical live checkpoint below are not live
+verification of the current source. One-time probe: Docker CLI present without Engine pipe,
+nginx absent, bash.exe present, `T05_TEST_CONNECTION` unset and no 5432 listener;
+`scripts/test-mcp-proxy.sh` needs Docker Engine and writes a temporary `.env`, so it was not run.
+Operator items (deployed image SHA, image UID/GID, writable checkout keys with encryption and
+custody, secrets/certificates/consent and exact client provisioning, Kartik TOMAN/store/
+namespace/webhook/ReleaseApproved and an active method, six-route consumer inventory and
+original-key reconciliation, publication flags and human-confirmed checkout) remain unchanged
+and unexecuted. ImageSharp GHSA-v76p-62qx-wwq2 remains unresolved with no waiver added.
+No Git, deploy, remote CI, VPS, provider call or payment occurred in this execution.
+
 ## Current local source — 2026-12-17
 
 This section supersedes historical checkpoints below; no live host was inspected.

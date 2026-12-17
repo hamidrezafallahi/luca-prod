@@ -1,5 +1,15 @@
 # LUC-MCP-PROD-01 — controlled production configuration
 
+## Final local closeout — this execution (2026-12-17)
+
+No production configuration was changed. The ImageSharp 3.1.11 advisory
+GHSA-v76p-62qx-wwq2 still blocks broader release: no patched build is verifiable in the local
+cache and patched Release requires a Six Labors licence key; no suppression or waiver was added.
+The EF Core warning was confined to the luca-dev test project and aligned there without changing
+any runtime project or framework version. Docker Engine and nginx remain unavailable locally,
+so `nginx -t` and scripted proxy smoke were not run. All activation steps below remain
+operator-authorized work and were not executed.
+
 ## Current local configuration — 2026-12-17
 
 The [current handoff](LUC-MCP-PROD-HANDOFF.md) supersedes historical deployment status below.
