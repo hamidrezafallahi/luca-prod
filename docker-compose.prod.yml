@@ -47,7 +47,14 @@ services:
         required: false
     environment:
       # Swagger is reached only through an SSH tunnel to 127.0.0.1:${BACKEND_PORT}; nginx keeps /swagger closed.
+      Logging__LogLevel__Infrastructure.Services.IndexNowService: Debug
+      Logging__LogLevel__Infrastructure.Services.IndexNowNotifier: Debug
+      Logging__LogLevel__Infrastructure.Jobs.IndexNowNotificationJob: Debug
       Swagger__Enabled: ${Swagger__Enabled:-true}
+      IndexNow__Enabled: ${IndexNow__Enabled:-false}
+      IndexNow__Key: ${IndexNow__Key:-}
+      IndexNow__SiteUrl: ${IndexNow__SiteUrl:-https://lucaloupe.ir}
+      IndexNow__Endpoint: ${IndexNow__Endpoint:-https://api.indexnow.org/indexnow}
     volumes:
       - uploads_prod:/app/wwwroot/uploads
       - backups_prod:/app/backups
