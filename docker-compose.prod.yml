@@ -48,6 +48,8 @@ services:
     environment:
       # Swagger is reached only through an SSH tunnel to 127.0.0.1:${BACKEND_PORT}; nginx keeps /swagger closed.
       Swagger__Enabled: ${Swagger__Enabled:-true}
+      SeoOps__SitePublicUrl: ${SeoOps__SitePublicUrl:-https://lucaloupe.ir}
+      SeoOps__ApiPublicUrl: ${SeoOps__ApiPublicUrl:-http://backend:8080}
       IndexNow__Enabled: ${IndexNow__Enabled:-false}
       IndexNow__Key: ${IndexNow__Key:-}
       IndexNow__SiteUrl: ${IndexNow__SiteUrl:-https://lucaloupe.ir}
