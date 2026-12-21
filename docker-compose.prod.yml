@@ -47,6 +47,9 @@ services:
         required: false
     environment:
       # Swagger is reached only through an SSH tunnel to 127.0.0.1:${BACKEND_PORT}; nginx keeps /swagger closed.
+      Logging__LogLevel__Infrastructure.Services.IndexNowService: Debug
+      Logging__LogLevel__Infrastructure.Services.IndexNowNotifier: Debug
+      Logging__LogLevel__Infrastructure.Jobs.IndexNowNotificationJob: Debug
       Swagger__Enabled: ${Swagger__Enabled:-true}
       SeoOps__SitePublicUrl: ${SeoOps__SitePublicUrl:-https://lucaloupe.ir}
       SeoOps__ApiPublicUrl: ${SeoOps__ApiPublicUrl:-http://backend:8080}
