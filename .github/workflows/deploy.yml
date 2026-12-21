@@ -125,8 +125,10 @@ jobs:
             cd /opt/luca-prod
 
             echo "Syncing infra repo..."
-            git fetch --all --prune
-            git pull --ff-only origin master
+            # The public GitHub mirror is the source of this workflow. Its commit is
+            # available even when the VPS has no interactive Gitea credentials.
+            git fetch https://github.com/hamidrezafallahi/luca-prod.git master
+            git merge --ff-only FETCH_HEAD
 
             chmod +x deploy.sh
 
